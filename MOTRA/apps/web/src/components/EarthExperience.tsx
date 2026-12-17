@@ -1,104 +1,35 @@
 "use client";
 
-import { Line, OrbitControls } from "@react-three/drei";
+import { Line, OrbitControls, useTexture } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   AdditiveBlending,
   BackSide,
-  CanvasTexture,
   Color,
   DoubleSide,
   Group,
   SRGBColorSpace,
   Vector3,
 } from "three";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import GlobeFallback from "./GlobeFallback";
 
-const continents = [
-  [
-    [-168, 71], [-143, 72], [-128, 57], [-124, 49], [-111, 48], [-98, 53],
-    [-83, 45], [-66, 47], [-58, 52], [-81, 25], [-97, 17], [-107, 24],
-    [-117, 33], [-126, 40], [-130, 53], [-150, 60],
-  ],
-  [
-    [-81, 12], [-68, 10], [-52, 4], [-35, -8], [-40, -22], [-49, -30],
-    [-54, -44], [-68, -55], [-75, -39], [-78, -20],
-  ],
-  [[-52, 82], [-25, 77], [-35, 60], [-48, 59], [-60, 68]],
-  [
-    [-11, 36], [3, 43], [18, 37], [31, 31], [42, 12], [50, -12], [39, -27],
-    [28, -34], [17, -29], [10, -5], [-2, 5], [-15, 15],
-  ],
-  [
-    [-10, 36], [-8, 53], [3, 59], [12, 55], [22, 61], [34, 69], [51, 70],
-    [67, 57], [83, 58], [99, 72], [123, 72], [145, 60], [164, 58],
-    [178, 67], [166, 47], [145, 42], [132, 34], [119, 26], [105, 10],
-    [92, 12], [82, 27], [67, 24], [56, 35], [43, 40], [33, 35], [25, 43],
-    [14, 45], [5, 42],
-  ],
-  [[112, -11], [130, -12], [151, -20], [154, -31], [142, -39], [124, -35], [114, -25]],
-  [[47, -13], [50, -16], [49, -25], [45, -24]],
-  [[130, 32], [137, 35], [142, 41], [146, 44], [144, 35], [138, 33]],
-];
-
-function createEarthTexture() {
-  const map = document.createElement("canvas");
-  map.width = 2048;
-  map.height = 1024;
-  const context = map.getContext("2d");
-  if (!context) return null;
-
-  const ocean = context.createLinearGradient(0, 0, 0, map.height);
-  ocean.addColorStop(0, "#102e49");
-  ocean.addColorStop(0.5, "#14516a");
-  ocean.addColorStop(1, "#071c36");
-  context.fillStyle = ocean;
-  context.fillRect(0, 0, map.width, map.height);
-
-  for (let index = 0; index < continents.length; index += 1) {
-    const polygon = continents[index];
-    context.beginPath();
-    polygon.forEach(([longitude, latitude], pointIndex) => {
-      const x = ((longitude + 180) / 360) * map.width;
-      const y = ((90 - latitude) / 180) * map.height;
-      if (pointIndex === 0) context.moveTo(x, y);
-      else context.lineTo(x, y);
-    });
-    context.closePath();
-    context.fillStyle = index % 2 === 0 ? "#638c78" : "#547e71";
-    context.fill();
-    context.strokeStyle = "rgba(190, 218, 180, .48)";
-    context.lineWidth = 2;
-    context.stroke();
-  }
-
-  context.globalAlpha = 0.1;
-  context.strokeStyle = "#b8e4d7";
-  context.lineWidth = 1;
-  for (let y = 0; y < map.height; y += 42) {
-    context.beginPath();
-    context.moveTo(0, y);
-    context.bezierCurveTo(map.width * 0.32, y - 16, map.width * 0.68, y + 16, map.width, y);
-    context.stroke();
-  }
-  context.globalAlpha = 1;
-
-  const texture = new CanvasTexture(map);
+function EarthSurface() {
+  const texture = useTexture("/earth/blue-marble-august-2004.jpg");
   texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
 
-function useEarthTexture() {
-  const [texture, setTexture] = useState<CanvasTexture | null>(null);
-
-  useEffect(() => {
-    const nextTexture = createEarthTexture();
-    setTexture(nextTexture);
-    return () => nextTexture?.dispose();
-  }, []);
-
-  return texture;
+  return (
+    <mesh>
+      <sphereGeometry args={[1.5, 128, 128]} />
+      <meshStandardMaterial
+        map={texture}
+        roughness={0.92}
+        metalness={0.015}
+        emissive="#173b55"
+        emissiveIntensity={0.14}
+      />
+    </mesh>
+  );
 }
 
 function surfacePoint(longitude: number, latitude: number, radius: number) {
@@ -167,8 +98,9 @@ function Atmosphere() {
           varying vec3 vNormal;
           varying vec3 vViewPosition;
           void main() {
-            float intensity = pow(0.72 - dot(normalize(vNormal), normalize(vViewPosition)), 2.2);
-            gl_FragColor = vec4(glowColor, clamp(intensity * 0.62, 0.0, 0.58));
+            float facing = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+            float intensity = pow(1.0 - facing, 2.4);
+            gl_FragColor = vec4(glowColor, clamp(intensity * 0.76, 0.0, 0.7));
           }
         `}
         side={BackSide}
@@ -233,7 +165,6 @@ function OrbitalRelay({ reducedMotion }: { reducedMotion: boolean }) {
 
 function Earth({ reducedMotion }: { reducedMotion: boolean }) {
   const group = useRef<Group>(null);
-  const texture = useEarthTexture();
   const connections = useMemo(
     () => [
       [surfacePoint(-100, 38, 1.515), surfacePoint(8, 48, 1.515)],
@@ -258,15 +189,14 @@ function Earth({ reducedMotion }: { reducedMotion: boolean }) {
 
   return (
     <group ref={group}>
-      <mesh>
-        <sphereGeometry args={[1.5, 96, 96]} />
-        <meshStandardMaterial
-          map={texture ?? undefined}
-          color={texture ? "#ffffff" : "#18506c"}
-          roughness={0.94}
-          metalness={0.02}
-        />
-      </mesh>
+      <Suspense fallback={
+        <mesh>
+          <sphereGeometry args={[1.5, 96, 96]} />
+          <meshStandardMaterial color="#0d3a5b" roughness={0.9} />
+        </mesh>
+      }>
+        <EarthSurface />
+      </Suspense>
       <Atmosphere />
       {connections.map(([from, to], index) => (
         <ConnectionArc from={from} to={to} key={index} />
@@ -296,26 +226,25 @@ function Earth({ reducedMotion }: { reducedMotion: boolean }) {
 function Scene({ reducedMotion }: { reducedMotion: boolean }) {
   const group = useRef<Group>(null);
   const { viewport } = useThree();
-  const mobile = viewport.width < 5;
+  const mobile = viewport.width / viewport.height < 0.65;
   const planetSize = Math.min(
-    viewport.height * 0.37,
-    viewport.width * 0.42,
-    2.2,
+    viewport.height * 0.34,
+    viewport.width * 0.36,
+    1.92,
   );
   const scale = planetSize / 1.5;
-  const x = mobile ? 0 : viewport.width * 0.22;
   const y = mobile ? -viewport.height * 0.2 : 0;
-  const target: [number, number, number] = [x, y, 0];
+  const target: [number, number, number] = [0, y, 0];
 
   return (
     <>
       <color attach="background" args={["#03060d"]} />
       <fog attach="fog" args={["#03060d", 9, 24]} />
-      <ambientLight intensity={0.62} color="#8fb9e5" />
+      <ambientLight intensity={0.48} color="#a8c9ed" />
       <directionalLight
         position={[-4, 4, 5]}
-        intensity={2.1}
-        color="#c4e6ff"
+        intensity={3.2}
+        color="#e5f4ff"
       />
       <pointLight position={[4, -2, 3]} intensity={0.48} color="#318bff" />
       <Stars />
