@@ -99,7 +99,7 @@ export default function Home() {
               was hacked.
             </p>
             <a
-              href="https://github.com/Shikhar-ii/Motra-ContinualLearning/blob/main/MOTRA/README.md"
+              href="https://github.com/Shikhar-ii/Motra-ContinualLearning/blob/main/README.md#macos-app"
               target="_blank"
               rel="noreferrer"
             >
