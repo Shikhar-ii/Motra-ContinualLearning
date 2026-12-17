@@ -78,12 +78,12 @@ Open the local URL printed by Next.js. The first section contains the interactiv
 
 ### Deploy to Vercel
 
-Deploy only the website:
+The root [`vercel.json`](./vercel.json) configures one Vercel service named `web`, rooted at `apps/web`, with all public paths routed to it. The desktop monitor is not a Vercel service; it stays local on macOS and is not exposed publicly.
 
 1. Import this GitHub repository into Vercel.
-2. Set **Root Directory** to `apps/web`.
-3. Keep the detected **Next.js** framework preset and default build settings.
-4. Deploy. The site does not require desktop-monitor permissions or SMTP environment variables.
+2. Keep the Vercel project root at the repository root so Vercel can read `vercel.json`.
+3. Vercel builds the `web` service from `apps/web` using the Next.js framework.
+4. Deploy. The website does not require desktop-monitor permissions or SMTP environment variables.
 
 The Earth texture is NASA's *Blue Marble: Next Generation* (August 2004); see the [asset attribution](./apps/web/public/earth/ATTRIBUTION.txt).
 
